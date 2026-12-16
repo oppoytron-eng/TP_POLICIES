@@ -1,0 +1,31 @@
+same(X, X) :- member(G, X).
+
+staff(G, U) :- role(G, U, "owner").
+staff(G, U) :- role(G, U, "admin").
+
+outranks(G, U, D) :- role(G, U, "owner"), role(G, D, "admin").
+outranks(G, U, D) :- role(G, U, "owner"), role(G, D, "member").
+outranks(G, U, D) :- role(G, U, "admin"), role(G, D, "member").
+
+allow(U, "cgroupe", G, Any) :- request(U, "cgroupe", G, Any), not(group(G)).
+allow(U, "join", G, Any) :- request(U, "join", G, Any), group(G), not(member(G, U)), not(banned(G, U)), invited(G, U).
+allow(U, "leave", G, Any) :- request(U, "leave", G, Any), member(G, U), not(role(G, U, "owner")).
+
+allow(U, "members", G, Any) :- request(U, "members", G, Any), member(G, U).
+allow(U, "msgs", G, Any) :- request(U, "msgs", G, Any), member(G, U).
+allow(U, "states", G, Any) :- request(U, "states", G, Any), member(G, U).
+
+allow(U, "gbroadcast", G, Any) :- request(U, "gbroadcast", G, Any), member(G, U), role(G, U, "member"), not(muted(G, U)).
+allow(U, "gbroadcast", G, Any) :- request(U, "gbroadcast", G, Any), member(G, U), staff(G, U).
+deliver(D) :- allow(U, "gbroadcast", G, Any), member(G, D), not(same(D, U)).
+
+allow(U, "invite", G, D) :- request(U, "invite", G, D), staff(G, U), not(member(G, D)), not(banned(G, D)).
+allow(U, "kick", G, D) :- request(U, "kick", G, D), outranks(G, U, D).
+allow(U, "ban", G, D) :- request(U, "ban", G, D), outranks(G, U, D).
+allow(U, "ban", G, D) :- request(U, "ban", G, D), staff(G, U), not(member(G, D)), not(banned(G, D)).
+allow(U, "unban", G, D) :- request(U, "unban", G, D), staff(G, U), banned(G, D).
+
+allow(U, "promote", G, D) :- request(U, "promote", G, D), role(G, U, "owner"), role(G, D, "member").
+allow(U, "demote", G, D) :- request(U, "demote", G, D), role(G, U, "owner"), role(G, D, "admin").
+allow(U, "mute", G, D) :- request(U, "mute", G, D), outranks(G, U, D), not(muted(G, D)).
+allow(U, "unmute", G, D) :- request(U, "unmute", G, D), staff(G, U), muted(G, D).
