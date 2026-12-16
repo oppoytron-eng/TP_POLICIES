@@ -1,3 +1,4 @@
+same(X, X) :- account(X).
 same(X, X) :- member(G, X).
 
 staff(G, U) :- role(G, U, "owner").
@@ -6,6 +7,7 @@ staff(G, U) :- role(G, U, "admin").
 outranks(G, U, D) :- role(G, U, "owner"), role(G, D, "admin").
 outranks(G, U, D) :- role(G, U, "owner"), role(G, D, "member").
 outranks(G, U, D) :- role(G, U, "admin"), role(G, D, "member").
+outranks(G, U, D) :- group(G), staff(G, U), account(D), not(role(G, D, "owner")), not(role(G, D, "admin")).
 
 allow(U, "cgroupe", G, Any) :- request(U, "cgroupe", G, Any), not(group(G)).
 allow(U, "join", G, Any) :- request(U, "join", G, Any), group(G), not(member(G, U)), not(banned(G, U)), invited(G, U).
@@ -20,12 +22,17 @@ allow(U, "gbroadcast", G, Any) :- request(U, "gbroadcast", G, Any), member(G, U)
 deliver(D) :- allow(U, "gbroadcast", G, Any), member(G, D), not(same(D, U)).
 
 allow(U, "invite", G, D) :- request(U, "invite", G, D), staff(G, U), not(member(G, D)), not(banned(G, D)).
-allow(U, "kick", G, D) :- request(U, "kick", G, D), outranks(G, U, D).
-allow(U, "ban", G, D) :- request(U, "ban", G, D), outranks(G, U, D).
+allow(U, "kick", G, D) :- request(U, "kick", G, D), member(G, D), outranks(G, U, D).
+allow(U, "ban", G, D) :- request(U, "ban", G, D), outranks(G, U, D), not(same(U, D)).
 allow(U, "ban", G, D) :- request(U, "ban", G, D), staff(G, U), not(member(G, D)), not(banned(G, D)).
 allow(U, "unban", G, D) :- request(U, "unban", G, D), staff(G, U), banned(G, D).
 
 allow(U, "promote", G, D) :- request(U, "promote", G, D), role(G, U, "owner"), role(G, D, "member").
 allow(U, "demote", G, D) :- request(U, "demote", G, D), role(G, U, "owner"), role(G, D, "admin").
-allow(U, "mute", G, D) :- request(U, "mute", G, D), outranks(G, U, D), not(muted(G, D)).
+allow(U, "mute", G, D) :- request(U, "mute", G, D), member(G, D), outranks(G, U, D), not(muted(G, D)).
 allow(U, "unmute", G, D) :- request(U, "unmute", G, D), staff(G, U), muted(G, D).
+
+allow(U, "block", Any, D) :- request(U, "block", Any, D), account(U), account(D), not(same(U, D)), not(blocked(U, D)).
+allow(U, "unblock", Any, D) :- request(U, "unblock", Any, D), account(U), account(D), blocked(U, D).
+allow(U, "dm", Any, D) :- request(U, "dm", Any, D), account(U), account(D), not(same(U, D)), not(blocked(D, U)), not(blocked(U, D)).
+deliver(D) :- allow(U, "dm", Any, D).

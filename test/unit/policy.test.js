@@ -149,4 +149,31 @@ describe('Politique : règles par commande (Étapes 2 et 4)', function () {
       assert.equal(policy.decide({ user: 'bob', action: 'unmute', group: 'atelier', dest: 'bob' }, bobMuet).allowed, false);
     });
   });
+
+  describe("Messagerie privée et blocage (Étape 5 : dm, block, unblock)", function () {
+    const users = [fact("account", "alice"), fact("account", "bob"), fact("account", "carol")];
+
+    it("autorise un message privé entre deux utilisateurs distincts non bloqués", function () {
+      const verdict = policy.decide({ user: "alice", action: "dm", dest: "carol" }, users);
+      assert.equal(verdict.allowed, true);
+      assert.deepEqual(verdict.recipients, ["carol"]);
+      assert.equal(policy.decide({ user: "alice", action: "dm", dest: "alice" }, users).allowed, false);
+    });
+
+    it("refuse le dm si le destinataire a bloqué l’expéditeur ou inversement", function () {
+      const carolBloqueAlice = [...users, fact("blocked", "carol", "alice")];
+      assert.equal(policy.decide({ user: "alice", action: "dm", dest: "carol" }, carolBloqueAlice).allowed, false);
+      assert.equal(policy.decide({ user: "carol", action: "dm", dest: "alice" }, carolBloqueAlice).allowed, false);
+    });
+
+    it("gère block et unblock sans permettre de s’auto-bloquer", function () {
+      assert.equal(policy.decide({ user: "alice", action: "block", dest: "alice" }, users).allowed, false);
+      assert.equal(policy.decide({ user: "alice", action: "block", dest: "carol" }, users).allowed, true);
+      assert.equal(policy.decide({ user: "alice", action: "unblock", dest: "carol" }, users).allowed, false);
+      assert.equal(
+        policy.decide({ user: "alice", action: "unblock", dest: "carol" }, [...users, fact("blocked", "alice", "carol")]).allowed,
+        true,
+      );
+    });
+  });
 });
